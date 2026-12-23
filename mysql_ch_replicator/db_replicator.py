@@ -47,10 +47,12 @@ class State:
 
     def load(self):
         file_name = self.file_name
-        if not os.path.exists(file_name):
+        # the replicator of the database may remove the file at any moment, to start over
+        try:
+            with open(file_name, 'rb') as f:
+                data = pickle.loads(f.read())
+        except FileNotFoundError:
             return
-        data = open(file_name, 'rb').read()
-        data = pickle.loads(data)
         self.last_processed_transaction = data['last_processed_transaction']
         self.last_processed_transaction_non_uploaded = data['last_processed_transaction']
         self.status = Status(data['status'])

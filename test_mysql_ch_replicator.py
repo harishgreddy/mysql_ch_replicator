@@ -18,7 +18,7 @@ from mysql_ch_replicator import config
 from mysql_ch_replicator import mysql_api
 from mysql_ch_replicator import clickhouse_api
 from mysql_ch_replicator.binlog_replicator import State as BinlogState, FileReader, EventType, BinlogReplicator
-from mysql_ch_replicator.db_replicator import State as DbReplicatorState, DbReplicator, DbReplicatorInitial
+from mysql_ch_replicator.db_replicator import State as DbReplicatorState, Status, DbReplicator, DbReplicatorInitial
 from mysql_ch_replicator.converter import MysqlToClickhouseConverter, lower_type_name
 from mysql_ch_replicator.table_structure import TableStructure, TableField
 
@@ -3515,6 +3515,14 @@ def test_alter_table_with_an_upper_case_bit_keeps_false_as_false(change):
     assert converter.convert_records([(1, b'\x00'), (2, b'\x01')], mysql_structure, ch_structure) == [
         (1, False), (2, True),
     ]
+
+
+def test_state_removed_while_it_is_read_is_a_state_not_started(tmp_path, monkeypatch):
+    monkeypatch.setattr('os.path.exists', lambda path: True)
+
+    state = DbReplicatorState(str(tmp_path / 'state.pckl'))
+
+    assert state.status == Status.NONE
 
 
 def test_an_altered_enum_keeps_the_case_of_its_values():
