@@ -19,7 +19,7 @@ from mysql_ch_replicator import mysql_api
 from mysql_ch_replicator import clickhouse_api
 from mysql_ch_replicator.binlog_replicator import State as BinlogState, FileReader, EventType, BinlogReplicator
 from mysql_ch_replicator.db_replicator import State as DbReplicatorState, DbReplicator, DbReplicatorInitial
-from mysql_ch_replicator.converter import MysqlToClickhouseConverter
+from mysql_ch_replicator.converter import MysqlToClickhouseConverter, lower_type_name
 from mysql_ch_replicator.table_structure import TableStructure, TableField
 
 from mysql_ch_replicator.runner import ProcessRunner
@@ -3497,6 +3497,28 @@ def test_alter_table_add_decimal_and_datetime_columns_as_liquibase_writes_them()
         f'ALTER TABLE `{TEST_DB_NAME}`.`{TEST_TABLE_NAME}` ADD COLUMN `amount` Nullable(Decimal(18, 6)) AFTER id',
         f"ALTER TABLE `{TEST_DB_NAME}`.`{TEST_TABLE_NAME}` ADD COLUMN `confirmed_at` DateTime64(6, 'UTC') AFTER amount",
     ]
+
+
+@pytest.mark.parametrize('change', ['ADD COLUMN flag', 'MODIFY COLUMN flag', 'CHANGE COLUMN flag flag'])
+def test_alter_table_with_an_upper_case_bit_keeps_false_as_false(change):
+    fields = [TableField(name='id', field_type='bigint')]
+    if not change.startswith('ADD'):
+        fields.append(TableField(name='flag', field_type='int'))
+    converter, db_replicator = make_converter_with_table(TEST_TABLE_NAME, fields=fields)
+
+    converter.convert_alter_query(
+        f"ALTER TABLE {TEST_DB_NAME}.{TEST_TABLE_NAME} {change} BIT(1) NOT NULL DEFAULT b'0'",
+        TEST_DB_NAME,
+    )
+    mysql_structure, ch_structure = db_replicator.state.tables_structure[TEST_TABLE_NAME]
+
+    assert converter.convert_records([(1, b'\x00'), (2, b'\x01')], mysql_structure, ch_structure) == [
+        (1, False), (2, True),
+    ]
+
+
+def test_an_altered_enum_keeps_the_case_of_its_values():
+    assert lower_type_name("ENUM('Open','SHUT')") == "enum('Open','SHUT')"
 
 
 def test_realtime_create_table_skips_unlisted_table_before_parsing_it():

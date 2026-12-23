@@ -240,6 +240,13 @@ def convert_timestamp_to_datetime64(input_str, timezone='UTC'):
         raise ValueError(f"Invalid input string format: '{input_str}'")
 
 
+def lower_type_name(mysql_type):
+    """The type as SHOW CREATE TABLE states it, its name in lower case and its arguments (an enum's values) kept: an
+    ALTER may write BIT(1), and records are converted by the lower-case name."""
+    name, bracket, arguments = mysql_type.partition('(')
+    return name.lower() + bracket + arguments
+
+
 class MysqlToClickhouseConverter:
     def __init__(self, db_replicator: 'DbReplicator' = None, exact_decimals: bool = False):
         self.db_replicator = db_replicator
@@ -853,7 +860,7 @@ class MysqlToClickhouseConverter:
             column_first = True
 
         column_name = strip_sql_name(tokens[0])
-        column_type_mysql = tokens[1]
+        column_type_mysql = lower_type_name(tokens[1])
         column_type_mysql_parameters = ' '.join(tokens[2:])
 
         column_type_ch = self.convert_field_type(column_type_mysql, column_type_mysql_parameters)
@@ -951,7 +958,7 @@ class MysqlToClickhouseConverter:
             raise Exception('wrong tokens count', tokens)
 
         column_name = strip_sql_name(tokens[0])
-        column_type_mysql = tokens[1]
+        column_type_mysql = lower_type_name(tokens[1])
         column_type_mysql_parameters = ' '.join(tokens[2:])
 
         column_type_ch = self.convert_field_type(column_type_mysql, column_type_mysql_parameters)
@@ -998,7 +1005,7 @@ class MysqlToClickhouseConverter:
 
         column_name = strip_sql_name(tokens[0])
         new_column_name = strip_sql_name(tokens[1])
-        column_type_mysql = tokens[2]
+        column_type_mysql = lower_type_name(tokens[2])
         column_type_mysql_parameters = ' '.join(tokens[3:])
 
         column_type_ch = self.convert_field_type(column_type_mysql, column_type_mysql_parameters)
